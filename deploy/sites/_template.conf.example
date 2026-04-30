@@ -1,0 +1,38 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ADDING A NEW TEMPLATE — nginx config
+#
+# 1. Copy this file:  cp _template.conf.example <name>.conf
+# 2. Replace SUBDOMAIN with the subdomain (e.g. "restaurant")
+# 3. Replace REMOTE_DIR with the directory name under /var/www/templates/
+# 4. On the Linode server, symlink and reload:
+#      sudo ln -sf /var/www/templates/deploy/sites/<name>.conf /etc/nginx/sites-enabled/
+#      sudo nginx -t && sudo systemctl reload nginx
+# 5. Add an A record in Linode DNS:  SUBDOMAIN.dirtoverreach.com → 172.233.208.84
+# 6. Get a certificate:  sudo certbot --nginx -d SUBDOMAIN.dirtoverreach.com
+# ─────────────────────────────────────────────────────────────────────────────
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name SUBDOMAIN.dirtoverreach.com;
+
+    root /var/www/templates/REMOTE_DIR;
+    index index.html;
+
+    # SPA fallback — all routes serve index.html
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Cache static assets aggressively (Vite hashes filenames)
+    location ~* \.(js|css|png|jpg|jpeg|gif|svg|ico|woff2?)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # Allow the hub to embed this template in an iframe.
+    # All other origins are blocked from framing.
+    add_header Content-Security-Policy "frame-ancestors 'self' https://templates.dirtoverreach.com";
+    add_header X-Content-Type-Options "nosniff";
+    add_header Referrer-Policy "strict-origin-when-cross-origin";
+}
